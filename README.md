@@ -1,4 +1,4 @@
-# Java Library Management System
+# Library management system
 
 A Java Swing desktop application for managing library categories, authors, publishers, books, and members, and for issuing and returning books with an overdue fine calculation.
 
