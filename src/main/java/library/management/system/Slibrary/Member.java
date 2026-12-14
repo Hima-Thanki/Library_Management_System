@@ -8,62 +8,43 @@ import java.util.logging.Logger;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
-public class Author extends javax.swing.JFrame {
+public class Member extends DatabaseFrame {
 
     
 
     
-    public Author() {
+    public Member() {
         initComponents();
-        Connect();
-        Author_load();
+        if (!isDatabaseReady()) {
+            dispose();
+            return;
+        }
+        Member_load();
     }
 
-    Connection con;
-    PreparedStatement pst;
-    ResultSet rs;
-    
-    public void Connect()
-    {
-        try{
-        Class.forName("com.mysql.cj.jdbc.Driver");
-        con=DriverManager.getConnection("jdbc:mysql://localhost/slibrary", "root", "");
-        }
-        catch(ClassNotFoundException ex){
-         Logger.getLogger(Author.class.getName()).log(Level.SEVERE, null, ex);
-        }
-        catch (SQLException ex) {
-            Logger.getLogger(Author.class.getName()).log(Level.SEVERE, null, ex);
-        }
-    }
-    public void Author_load()
+    public void Member_load()
     {
     
-    int c;
         try {
-            pst= con.prepareStatement("select * from Author");
+            pst= prepareStatement("select * from member");
             rs = pst.executeQuery();
-            
-            ResultSetMetaData rsd = rs.getMetaData();
-            c= rsd.getColumnCount();
-            
             
             DefaultTableModel d= (DefaultTableModel)jTable1.getModel();
             d.setRowCount(0);
             
             while(rs.next()){
                 Vector v2= new Vector();
-                for(int i=1; i<=c ;i++){
-                    v2.add(rs.getString("id"));
-                    v2.add(rs.getString("name"));
-                    v2.add(rs.getString("address"));
-                    v2.add(rs.getString("phone"));
-                }
+                v2.add(rs.getString("id"));
+                v2.add(rs.getString("name"));
+                v2.add(rs.getString("address"));
+                v2.add(rs.getString("phone"));
                 d.addRow(v2);
             }
             
         } catch (SQLException ex) {
-            Logger.getLogger(Publisher.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not load members", ex);
+        } finally {
+            closeSqlResources();
         }
     }
     
@@ -110,6 +91,12 @@ public class Author extends javax.swing.JFrame {
         jLabel3.setForeground(new java.awt.Color(255, 204, 255));
         jLabel3.setText("Address");
 
+        txtname.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                txtnameActionPerformed(evt);
+            }
+        });
+
         jButton1.setText("Add");
         jButton1.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -143,7 +130,7 @@ public class Author extends javax.swing.JFrame {
 
             },
             new String [] {
-                "ID", "Author Name", "Address", "Phone No"
+                "ID", "Member Name", "Address", "Phone No"
             }
         ) {
             Class[] types = new Class [] {
@@ -176,34 +163,31 @@ public class Author extends javax.swing.JFrame {
             .addGroup(jPanel1Layout.createSequentialGroup()
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(jPanel1Layout.createSequentialGroup()
-                        .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                        .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addGroup(jPanel1Layout.createSequentialGroup()
-                                .addGap(24, 24, 24)
-                                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel1Layout.createSequentialGroup()
-                                        .addComponent(jLabel3)
-                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED))
-                                    .addGroup(jPanel1Layout.createSequentialGroup()
-                                        .addComponent(jLabel2)
-                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
+                                .addGap(28, 28, 28)
                                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                                     .addGroup(jPanel1Layout.createSequentialGroup()
-                                        .addComponent(txtname, javax.swing.GroupLayout.PREFERRED_SIZE, 184, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                        .addGap(94, 94, 94)
+                                        .addComponent(jLabel2)
+                                        .addGap(26, 26, 26)
+                                        .addComponent(txtname, javax.swing.GroupLayout.PREFERRED_SIZE, 196, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 78, Short.MAX_VALUE)
                                         .addComponent(jLabel4)
                                         .addGap(29, 29, 29)
-                                        .addComponent(txtphone))
-                                    .addComponent(jScrollPane2, javax.swing.GroupLayout.PREFERRED_SIZE, 547, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                                        .addComponent(txtphone, javax.swing.GroupLayout.PREFERRED_SIZE, 196, javax.swing.GroupLayout.PREFERRED_SIZE))
+                                    .addGroup(jPanel1Layout.createSequentialGroup()
+                                        .addComponent(jLabel3)
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                                        .addComponent(jScrollPane2))))
                             .addGroup(jPanel1Layout.createSequentialGroup()
-                                .addGap(79, 79, 79)
+                                .addGap(66, 66, 66)
                                 .addComponent(jButton1, javax.swing.GroupLayout.PREFERRED_SIZE, 121, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addGap(18, 18, 18)
                                 .addComponent(jButton3, javax.swing.GroupLayout.PREFERRED_SIZE, 121, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addGap(18, 18, 18)
                                 .addComponent(jButton2, javax.swing.GroupLayout.PREFERRED_SIZE, 121, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addGap(18, 18, 18)
-                                .addComponent(jButton4, javax.swing.GroupLayout.PREFERRED_SIZE, 121, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addGap(20, 20, 20)))
+                                .addComponent(jButton4, javax.swing.GroupLayout.PREFERRED_SIZE, 121, javax.swing.GroupLayout.PREFERRED_SIZE)))
                         .addGap(0, 66, Short.MAX_VALUE))
                     .addGroup(jPanel1Layout.createSequentialGroup()
                         .addContainerGap()
@@ -213,17 +197,17 @@ public class Author extends javax.swing.JFrame {
         jPanel1Layout.setVerticalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel1Layout.createSequentialGroup()
-                .addGap(22, 22, 22)
+                .addGap(33, 33, 33)
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel2)
                     .addComponent(txtname, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(txtphone, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(jLabel4))
-                .addGap(27, 27, 27)
+                .addGap(30, 30, 30)
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(jLabel3)
-                    .addComponent(jScrollPane2, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(61, 61, 61)
+                    .addComponent(jScrollPane2, javax.swing.GroupLayout.PREFERRED_SIZE, 27, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(53, 53, 53)
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jButton1, javax.swing.GroupLayout.PREFERRED_SIZE, 40, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(jButton3, javax.swing.GroupLayout.PREFERRED_SIZE, 40, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -245,7 +229,6 @@ public class Author extends javax.swing.JFrame {
             }
         });
 
-        jButton62.setBackground(new java.awt.Color(255, 204, 255));
         jButton62.setText("Author");
         jButton62.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -267,6 +250,7 @@ public class Author extends javax.swing.JFrame {
             }
         });
 
+        jButton5.setBackground(new java.awt.Color(255, 204, 255));
         jButton5.setText("Member");
         jButton5.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -289,7 +273,7 @@ public class Author extends javax.swing.JFrame {
         });
 
         jButton8.setBackground(new java.awt.Color(204, 204, 204));
-        jButton8.setText("Logout");
+        jButton8.setText("Exit");
         jButton8.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 jButton8ActionPerformed(evt);
@@ -355,7 +339,7 @@ public class Author extends javax.swing.JFrame {
             .addGroup(jPanel3Layout.createSequentialGroup()
                 .addContainerGap()
                 .addComponent(jLabel5)
-                .addContainerGap(16, Short.MAX_VALUE))
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
@@ -377,7 +361,7 @@ public class Author extends javax.swing.JFrame {
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
                 .addGap(6, 6, 6)
                 .addComponent(jPanel3, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                     .addComponent(jPanel9, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
@@ -389,80 +373,91 @@ public class Author extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
-      String name= txtname.getText();
-      String address= txtaddress.getText();
-      String phone= txtphone.getText();
+      String name = requiredText(txtname.getText(), "Member name");
+      String address = requiredText(txtaddress.getText(), "Address");
+      Integer phone = positiveInt(txtphone.getText(), "Phone number");
+      if (name == null || address == null || phone == null) {
+          return;
+      }
       
         try {
-            pst=con.prepareStatement("insert into Author(name,address,phone)values(?,?,?)");
+            pst=prepareStatement("insert into member(name,address,phone)values(?,?,?)");
             
             pst.setString(1,name);
             pst.setString(2, address);
-            pst.setString(3, phone);
+            pst.setInt(3, phone);
             
             int k=pst.executeUpdate();
             
             if(k==1)
             {
-            JOptionPane.showMessageDialog(this,"Author created");
+            showInfo("Member created");
            
             txtname.setText("");
             txtaddress.setText("");
             txtphone.setText("");
             txtname.requestFocus();
-            Author_load();
+            Member_load();
             
             }
             else
             {
-                JOptionPane.showMessageDialog(this,"Error....");
+                showInfo("Member was not created.");
            
              }
         } catch (SQLException ex) {
-            Logger.getLogger(Publisher.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not create member", ex);
+        } finally {
+            closeSqlResources();
         }
     }//GEN-LAST:event_jButton1ActionPerformed
 
     private void jButton2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton2ActionPerformed
       
+        int selectedRow = selectedModelRow(jTable1);
+        if (selectedRow < 0) {
+            return;
+        }
         DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
-       int selectIndex =jTable1.getSelectedRow();
-       
-        int id= Integer.parseInt(d1.getValueAt(selectIndex, 0).toString());
+        int id = Integer.parseInt(d1.getValueAt(selectedRow, 0).toString());
         
-    
-      String name= txtname.getText();
-      String address= txtaddress.getText();
-      String phone= txtphone.getText();
+        String name = requiredText(txtname.getText(), "Member name");
+        String address = requiredText(txtaddress.getText(), "Address");
+        Integer phone = positiveInt(txtphone.getText(), "Phone number");
+        if (name == null || address == null || phone == null) {
+            return;
+        }
       
         try {
-            pst=con.prepareStatement("update Author set name=?,address=?,phone=? where id=?");
+            pst=prepareStatement("update member set name=?,address=?,phone=? where id=?");
             
             pst.setString(1,name);
             pst.setString(2, address);
-            pst.setString(3, phone);
+            pst.setInt(3, phone);
             pst.setInt(4, id);
             int k=pst.executeUpdate();
             
             if(k==1)
             {
-            JOptionPane.showMessageDialog(this,"Author updated");
+            showInfo("Member updated");
            
             txtname.setText("");
             txtaddress.setText("");
             txtphone.setText("");
             txtname.requestFocus();
             jButton1.setEnabled(true);
-            Author_load();
+            Member_load();
             
             }
             else
             {
-                JOptionPane.showMessageDialog(this,"Error....");
+                showInfo("Member was not updated.");
            
              }
         } catch (SQLException ex) {
-            Logger.getLogger(Author.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not update member", ex);
+        } finally {
+            closeSqlResources();
         }
         
         
@@ -471,59 +466,66 @@ public class Author extends javax.swing.JFrame {
     }//GEN-LAST:event_jButton2ActionPerformed
 
     private void jTable1MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_jTable1MouseClicked
+    int selectIndex = jTable1.getSelectedRow();
+    if (selectIndex < 0) {
+        return;
+    }
+    int modelRow = jTable1.convertRowIndexToModel(selectIndex);
     DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
-    int selectIndex =jTable1.getSelectedRow();
-    
-    
-    
-    int id= Integer.parseInt(d1.getValueAt(selectIndex, 0).toString()); 
-    
-         txtname.setText(d1.getValueAt(selectIndex, 1).toString());
-         txtaddress.setText(d1.getValueAt(selectIndex, 2).toString());
-         txtphone.setText(d1.getValueAt(selectIndex, 3).toString());
+         txtname.setText(d1.getValueAt(modelRow, 1).toString());
+         txtaddress.setText(d1.getValueAt(modelRow, 2).toString());
+         txtphone.setText(d1.getValueAt(modelRow, 3).toString());
          
          jButton1.setEnabled(false);
     }//GEN-LAST:event_jTable1MouseClicked
 
     private void jButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton3ActionPerformed
-         DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
-       int selectIndex =jTable1.getSelectedRow();
-       
-        int id= Integer.parseInt(d1.getValueAt(selectIndex, 0).toString());
+        int selectedRow = selectedModelRow(jTable1);
+        if (selectedRow < 0) {
+            return;
+        }
+        DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
+        int id = Integer.parseInt(d1.getValueAt(selectedRow, 0).toString());
         
     
       
         try {
-            pst=con.prepareStatement("delete from Author where id=? ");
+            pst=prepareStatement("delete from member where id=? "
+                    + "and not exists (select 1 from lendbook where memberid=?) "
+                    + "and not exists (select 1 from returnbook where mid=?)");
             
             
             pst.setInt(1, id);
+            pst.setInt(2, id);
+            pst.setInt(3, id);
             int k=pst.executeUpdate();
             
             if(k==1)
             {
-            JOptionPane.showMessageDialog(this,"Author Deleted");
+            showInfo("Member deleted");
            
             txtname.setText("");
             txtaddress.setText("");
             txtphone.setText("");
             txtname.requestFocus();
-            Author_load();
+            Member_load();
             jButton1.setEnabled(true);
             }
             else
             {
-                JOptionPane.showMessageDialog(this,"Error....");
+                showInfo("Member cannot be deleted while lending or return history refers to it.");
            
              }
         } catch (SQLException ex) {
-            Logger.getLogger(Author.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not delete member", ex);
+        } finally {
+            closeSqlResources();
         }
     }//GEN-LAST:event_jButton3ActionPerformed
 
     private void jButton4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton4ActionPerformed
         // TODO add your handling code here:
-         Main m=new Main();
+        Main m=new Main();
         this.setVisible(false);
             m.setVisible(true);
     }//GEN-LAST:event_jButton4ActionPerformed
@@ -537,8 +539,8 @@ public class Author extends javax.swing.JFrame {
 
     private void jButton62ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton62ActionPerformed
 
-        Author a= new Author();
-         this.setVisible(false);
+       Author a= new Author();
+        this.setVisible(false);
         a.setVisible(true);
     }//GEN-LAST:event_jButton62ActionPerformed
 
@@ -570,29 +572,19 @@ public class Author extends javax.swing.JFrame {
         r.setVisible(true);
     }//GEN-LAST:event_jButton7ActionPerformed
 
+    private void txtnameActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtnameActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_txtnameActionPerformed
+
     private void jButton6ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton6ActionPerformed
         // TODO add your handling code here:
         lendbook l = new lendbook();
-         this.setVisible(false);
         l.setVisible(true);
     }//GEN-LAST:event_jButton6ActionPerformed
 
     private void jButton8ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton8ActionPerformed
-        // TODO add your handling code here:
-         Login lo = new Login();
-        this.setVisible(false);
-        lo.setVisible(true);
+        System.exit(0);
     }//GEN-LAST:event_jButton8ActionPerformed
-
-    
-    public static void main(String args[]) {
-       
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                new Author().setVisible(true);
-            }
-        });
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButton1;
@@ -622,9 +614,5 @@ public class Author extends javax.swing.JFrame {
     private javax.swing.JTextField txtphone;
     // End of variables declaration//GEN-END:variables
 
-    
-
-    
-
-    
+   
 }

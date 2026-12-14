@@ -1,39 +1,39 @@
 
 package library.management.system.Slibrary;
-import com.sun.glass.events.KeyEvent;
+import java.awt.event.KeyEvent;
 import java.sql.*;
 import java.sql.ResultSet;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Vector;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
-public class lendbook extends javax.swing.JFrame 
+public class lendbook extends DatabaseFrame
 {
+    private final Map<Integer, LoanReferences> loanReferences = new HashMap<Integer, LoanReferences>();
+
+    private static class LoanReferences {
+        private final int bookId;
+        private final int memberId;
+
+        private LoanReferences(int bookId, int memberId) {
+            this.bookId = bookId;
+            this.memberId = memberId;
+        }
+    }
+
     public lendbook() {
         initComponents();
-        Connect();
+        if (!isDatabaseReady()) {
+            dispose();
+            return;
+        }
         book();
         Issuebook_load();
-    }
-    Connection con;
-    PreparedStatement pst;
-    ResultSet rs;
-  
-    public void Connect()
-    {
-        try{
-        Class.forName("com.mysql.cj.jdbc.Driver");
-        con=DriverManager.getConnection("jdbc:mysql://localhost/slibrary", "root", "");
-        }
-        catch(ClassNotFoundException ex){
-         Logger.getLogger(lendbook.class.getName()).log(Level.SEVERE, null, ex);
-        }
-        catch (SQLException ex) {
-            Logger.getLogger(lendbook.class.getName()).log(Level.SEVERE, null, ex);
-        }
     }
 
     
@@ -52,11 +52,33 @@ public class lendbook extends javax.swing.JFrame
             return name;
         }
     }
+
+    private BookItem bookItem(int id) {
+        for (int i = 0; i < txtbook.getItemCount(); i++) {
+            BookItem item = (BookItem) txtbook.getItemAt(i);
+            if (item.id == id) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    private void clearLoanFields() {
+        txtid.setText("");
+        txtmember.setText("");
+        txtbook.setSelectedIndex(-1);
+        txtissuedate.setDate(null);
+        txtrdate.setDate(null);
+        txtid.setEditable(true);
+        txtmember.setEditable(true);
+        jButton1.setEnabled(true);
+        jTable1.clearSelection();
+    }
     
     public void book()
     {
         try {
-            pst = con.prepareStatement("select * from book");
+            pst = prepareStatement("select id,bname from book");
             rs= pst.executeQuery();
             txtbook.removeAllItems();
             
@@ -64,40 +86,43 @@ public class lendbook extends javax.swing.JFrame
                 txtbook.addItem(new BookItem (rs.getInt(1),rs.getString(2)));
             }
         } catch (SQLException ex) {
-            Logger.getLogger(Book.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not load books", ex);
+        } finally {
+            closeSqlResources();
         }
     }
     
     public void Issuebook_load()
     {
     
-    int c;
         try {
-            pst= con.prepareStatement("select l.id,m.name,b.bname,l.issuedate,l.returndate from lendbook l JOIN member m ON l.memberid = m.id JOIN book b ON l.bookid = b.id");
+            pst= prepareStatement("select l.id as loan_id,m.name,b.bname,l.issuedate,l.returndate,"
+                    + "l.bookid as loan_book_id,l.memberid as loan_member_id "
+                    + "from lendbook l JOIN member m ON l.memberid = m.id JOIN book b ON l.bookid = b.id");
             rs = pst.executeQuery();
-            
-            ResultSetMetaData rsd = rs.getMetaData();
-            c= rsd.getColumnCount();
-            
             
             DefaultTableModel d= (DefaultTableModel)jTable1.getModel();
             d.setRowCount(0);
+            loanReferences.clear();
             
             while(rs.next()){
+                int loanId = rs.getInt("loan_id");
+                loanReferences.put(loanId, new LoanReferences(
+                        rs.getInt("loan_book_id"),
+                        rs.getInt("loan_member_id")));
                 Vector v2= new Vector();
-                for(int i=1; i<=c ;i++){
-                    v2.add(rs.getString("l.id"));
-                    v2.add(rs.getString("m.name"));
-                    v2.add(rs.getString("b.bname"));
-                    v2.add(rs.getString("l.issuedate"));
-                    v2.add(rs.getString("l.returndate"));
-                 
-                }
+                v2.add(loanId);
+                v2.add(rs.getString("m.name"));
+                v2.add(rs.getString("b.bname"));
+                v2.add(rs.getString("l.issuedate"));
+                v2.add(rs.getString("l.returndate"));
                 d.addRow(v2);
             }
             
         } catch (SQLException ex) {
-            Logger.getLogger(lendbook.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not load lending records", ex);
+        } finally {
+            closeSqlResources();
         }
     }
     
@@ -189,7 +214,8 @@ public class lendbook extends javax.swing.JFrame
             }
         ) {
             Class[] types = new Class [] {
-                java.lang.Integer.class, java.lang.String.class, java.lang.String.class, java.lang.String.class, java.lang.String.class
+                java.lang.Integer.class, java.lang.String.class, java.lang.String.class,
+                java.lang.String.class, java.lang.String.class
             };
 
             public Class getColumnClass(int columnIndex) {
@@ -371,7 +397,7 @@ public class lendbook extends javax.swing.JFrame
         });
 
         jButton8.setBackground(new java.awt.Color(204, 204, 204));
-        jButton8.setText("Logout");
+        jButton8.setText("Exit");
         jButton8.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 jButton8ActionPerformed(evt);
@@ -449,116 +475,242 @@ public class lendbook extends javax.swing.JFrame
     }// </editor-fold>//GEN-END:initComponents
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
-      
-       String mid = txtid.getText();
+       Integer memberId = positiveInt(txtid.getText(), "Member ID");
        BookItem bitem = (BookItem) txtbook.getSelectedItem();
-       SimpleDateFormat date_format = new SimpleDateFormat("yyyy-MM-dd");
-       String issuedate = date_format.format(txtissuedate.getDate());
-       
-       SimpleDateFormat date_format1 = new SimpleDateFormat("yyyy-MM-dd");
-       String returndate = date_format.format(txtrdate.getDate());
+       java.util.Date issueDate = txtissuedate.getDate();
+       java.util.Date returnDate = txtrdate.getDate();
+       if (memberId == null) {
+           return;
+       }
+       if (bitem == null) {
+           showValidationError("Select a book.");
+           return;
+       }
+       if (issueDate == null || returnDate == null) {
+           showValidationError("Select both issue and return dates.");
+           return;
+       }
+       java.time.LocalDate issueDay = new java.sql.Date(issueDate.getTime()).toLocalDate();
+       java.time.LocalDate returnDay = new java.sql.Date(returnDate.getTime()).toLocalDate();
+       if (returnDay.isBefore(issueDay)) {
+           showValidationError("The return date cannot be earlier than the issue date.");
+           return;
+       }
 
-
+       boolean originalAutoCommit = true;
+       boolean transactionStarted = false;
         try {
-            pst=con.prepareStatement("insert into lendbook(memberid,bookid,issuedate,returndate)values(?,?,?,?)");
-            
-            pst.setString(1,mid);
-            pst.setInt(2,bitem.id );        
-            pst.setString(3, issuedate);
-            pst.setString(4, returndate);
-            
-            int k=pst.executeUpdate();
-            
-            if(k==1)
-            {
-                JOptionPane.showMessageDialog(this,"Book Issued");
-                txtid.setText("");
-                txtbook.setSelectedIndex(-1);
-                txtmember.setText("");
-                Issuebook_load();
+            originalAutoCommit = con.getAutoCommit();
+            con.setAutoCommit(false);
+            transactionStarted = true;
+
+            pst = prepareStatement("select id from member where id=? for update");
+            pst.setInt(1, memberId);
+            rs = pst.executeQuery();
+            if (!rs.next()) {
+                closeSqlResources();
+                con.rollback();
+                showValidationError("The selected member ID does not exist.");
+                return;
             }
-            else
-            {
-                JOptionPane.showMessageDialog(this,"Error....");
-           
-             }
+            closeSqlResources();
+
+            pst = prepareStatement("select id from book where id=? for update");
+            pst.setInt(1, bitem.id);
+            rs = pst.executeQuery();
+            if (!rs.next()) {
+                closeSqlResources();
+                con.rollback();
+                showValidationError("The selected book no longer exists.");
+                return;
+            }
+            closeSqlResources();
+
+            pst = prepareStatement("select id from lendbook where memberid=? and bookid=? for update");
+            pst.setInt(1, memberId);
+            pst.setInt(2, bitem.id);
+            rs = pst.executeQuery();
+            if (rs.next()) {
+                closeSqlResources();
+                con.rollback();
+                showValidationError("This member already has an active loan for this book.");
+                return;
+            }
+            closeSqlResources();
+
+            pst = prepareStatement("insert into lendbook(memberid,bookid,issuedate,returndate) values(?,?,?,?)");
+            pst.setInt(1, memberId);
+            pst.setInt(2, bitem.id);
+            pst.setDate(3, new java.sql.Date(issueDate.getTime()));
+            pst.setDate(4, new java.sql.Date(returnDate.getTime()));
+            if (pst.executeUpdate() != 1) {
+                throw new SQLException("The lending record was not created.");
+            }
+            closeSqlResources();
+            con.commit();
+
+            showInfo("Book issued");
+            clearLoanFields();
+            Issuebook_load();
         } catch (SQLException ex) {
-            Logger.getLogger(lendbook.class.getName()).log(Level.SEVERE, null, ex);
+            if (transactionStarted) {
+                try {
+                    con.rollback();
+                } catch (SQLException rollbackError) {
+                    ex.addSuppressed(rollbackError);
+                }
+            }
+            showDatabaseError("Could not issue book", ex);
+        } finally {
+            closeSqlResources();
+            if (transactionStarted) {
+                try {
+                    con.setAutoCommit(originalAutoCommit);
+                } catch (SQLException ex) {
+                    showDatabaseError("Could not restore database transaction settings", ex);
+                }
+            }
         }
     }//GEN-LAST:event_jButton1ActionPerformed
 
     private void jButton2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton2ActionPerformed
      
-        
+       int selectedRow = selectedModelRow(jTable1);
+       if (selectedRow < 0) {
+           return;
+       }
        DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
-       int selectIndex =jTable1.getSelectedRow();
-       int id= Integer.parseInt(d1.getValueAt(selectIndex, 0).toString());
-       String mid = txtid.getText();
-       Integer mid1 = Integer.parseInt(mid);
+       int id = Integer.parseInt(d1.getValueAt(selectedRow, 0).toString());
+       LoanReferences references = loanReferences.get(id);
+       if (references == null) {
+           showInfo("Could not load the selected loan. Refresh the table and try again.");
+           return;
+       }
+       int memberId = references.memberId;
        BookItem bitem = (BookItem) txtbook.getSelectedItem();
-       SimpleDateFormat date_format = new SimpleDateFormat("yyyy-MM-dd");
-       String issuedate = date_format.format(txtissuedate.getDate());
-       
-       SimpleDateFormat date_format1 = new SimpleDateFormat("yyyy-MM-dd");
-       String returndate = date_format.format(txtrdate.getDate());
+       java.util.Date issueDate = txtissuedate.getDate();
+       java.util.Date returnDate = txtrdate.getDate();
+       if (bitem == null) {
+           showValidationError("Select a book.");
+           return;
+       }
+       if (issueDate == null || returnDate == null) {
+           showValidationError("Select both issue and return dates.");
+           return;
+       }
+       java.time.LocalDate issueDay = new java.sql.Date(issueDate.getTime()).toLocalDate();
+       java.time.LocalDate returnDay = new java.sql.Date(returnDate.getTime()).toLocalDate();
+       if (returnDay.isBefore(issueDay)) {
+           showValidationError("The return date cannot be earlier than the issue date.");
+           return;
+       }
 
-
+       boolean originalAutoCommit = true;
+       boolean transactionStarted = false;
         try {
-            pst=con.prepareStatement("update lendbook set bookid = ?, issuedate =?, returndate =? "
-                    + "where id = ?");
-            
-            pst.setInt(1,bitem.id );        
-            pst.setString(2, issuedate);
-            pst.setString(3, returndate);
-            pst.setInt(4, id);
-            
-            int k=pst.executeUpdate();
-            
-            if(k==1)
-            {
-                JOptionPane.showMessageDialog(this,"Book Issued");
-                txtid.setText("");
-                txtbook.setSelectedIndex(-1);
-                txtmember.setText("");
-                 jButton1.setEnabled(true);
-                 txtid.setEditable(true);
-                 txtmember.setEditable(true);
-                Issuebook_load();
+            originalAutoCommit = con.getAutoCommit();
+            con.setAutoCommit(false);
+            transactionStarted = true;
+
+            pst = prepareStatement("select id from member where id=? for update");
+            pst.setInt(1, memberId);
+            rs = pst.executeQuery();
+            if (!rs.next()) {
+                closeSqlResources();
+                con.rollback();
+                showValidationError("The member for this loan no longer exists.");
+                return;
             }
-            else
-            {
-                JOptionPane.showMessageDialog(this,"Error....");
-           
-             }
+            closeSqlResources();
+
+            pst = prepareStatement("select id from book where id=? for update");
+            pst.setInt(1, bitem.id);
+            rs = pst.executeQuery();
+            if (!rs.next()) {
+                closeSqlResources();
+                con.rollback();
+                showValidationError("The selected book no longer exists.");
+                return;
+            }
+            closeSqlResources();
+
+            pst = prepareStatement("select id from lendbook "
+                    + "where memberid=? and bookid=? and id<>? for update");
+            pst.setInt(1, memberId);
+            pst.setInt(2, bitem.id);
+            pst.setInt(3, id);
+            rs = pst.executeQuery();
+            if (rs.next()) {
+                closeSqlResources();
+                con.rollback();
+                showValidationError("This member already has an active loan for this book.");
+                return;
+            }
+            closeSqlResources();
+
+            pst = prepareStatement("update lendbook set bookid=?,issuedate=?,returndate=? "
+                    + "where id=? and memberid=?");
+            pst.setInt(1, bitem.id);
+            pst.setDate(2, new java.sql.Date(issueDate.getTime()));
+            pst.setDate(3, new java.sql.Date(returnDate.getTime()));
+            pst.setInt(4, id);
+            pst.setInt(5, memberId);
+            if (pst.executeUpdate() != 1) {
+                throw new SQLException("The lending record was not updated.");
+            }
+            closeSqlResources();
+            con.commit();
+
+            showInfo("Lending record updated");
+            clearLoanFields();
+            Issuebook_load();
         } catch (SQLException ex) {
-            Logger.getLogger(lendbook.class.getName()).log(Level.SEVERE, null, ex);
+            if (transactionStarted) {
+                try {
+                    con.rollback();
+                } catch (SQLException rollbackError) {
+                    ex.addSuppressed(rollbackError);
+                }
+            }
+            showDatabaseError("Could not update lending record", ex);
+        } finally {
+            closeSqlResources();
+            if (transactionStarted) {
+                try {
+                    con.setAutoCommit(originalAutoCommit);
+                } catch (SQLException ex) {
+                    showDatabaseError("Could not restore database transaction settings", ex);
+                }
+            }
         }
     }//GEN-LAST:event_jButton2ActionPerformed
 
     private void jTable1MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_jTable1MouseClicked
     
+    int selectIndex = jTable1.getSelectedRow();
+    if (selectIndex < 0) {
+        return;
+    }
+    int modelRow = jTable1.convertRowIndexToModel(selectIndex);
     DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
-    int selectIndex =jTable1.getSelectedRow();
-    
-    
-    
-    int id= Integer.parseInt(d1.getValueAt(selectIndex, 0).toString()); 
-    
-         txtid.setText(d1.getValueAt(selectIndex, 0).toString());
-         
-         txtbook.setSelectedItem(d1.getValueAt(selectIndex, 3).toString());
-         
-        txtmember.setText(d1.getValueAt(selectIndex, 1).toString());
-        
+         int loanId = Integer.parseInt(d1.getValueAt(modelRow, 0).toString());
+         LoanReferences references = loanReferences.get(loanId);
+         if (references == null) {
+             showInfo("Could not load the selected loan. Refresh the table and try again.");
+             return;
+         }
+         txtid.setText(String.valueOf(references.memberId));
+         txtbook.setSelectedItem(bookItem(references.bookId));
+        txtmember.setText(d1.getValueAt(modelRow, 1).toString());
         
         try {
-            java.util.Date date = new SimpleDateFormat("yyyy-MM-dd").parse(d1.getValueAt(selectIndex, 3).toString());
+            java.util.Date date = new SimpleDateFormat("yyyy-MM-dd").parse(d1.getValueAt(modelRow, 3).toString());
             txtissuedate.setDate(date);
             
-            java.util.Date date2 = new SimpleDateFormat("yyyy-MM-dd").parse(d1.getValueAt(selectIndex, 4).toString());
+            java.util.Date date2 = new SimpleDateFormat("yyyy-MM-dd").parse(d1.getValueAt(modelRow, 4).toString());
             txtrdate.setDate(date2);
         } catch (ParseException ex) {
-            Logger.getLogger(lendbook.class.getName()).log(Level.SEVERE, null, ex);
+            showValidationError("Could not read the selected loan dates.");
         }
         txtid.setEditable(false);
         txtmember.setEditable(false);
@@ -566,35 +718,35 @@ public class lendbook extends javax.swing.JFrame
     }//GEN-LAST:event_jTable1MouseClicked
 
     private void jButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton3ActionPerformed
-         DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
-       int selectIndex =jTable1.getSelectedRow();
-       
-        int id= Integer.parseInt(d1.getValueAt(selectIndex, 0).toString());
+        int selectedRow = selectedModelRow(jTable1);
+        if (selectedRow < 0) {
+            return;
+        }
+        DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
+        int id = Integer.parseInt(d1.getValueAt(selectedRow, 0).toString());
         
     
         try {
-            pst=con.prepareStatement("delete from lendbook where id=? ");
+            pst=prepareStatement("delete from lendbook where id=? ");
             pst.setInt(1, id);
             int k=pst.executeUpdate();
             
             if(k==1)
             {
-            JOptionPane.showMessageDialog(this,"Book Deleted");
+            showInfo("Lending record deleted");
            
-           txtid.setText("");
-           txtbook.setSelectedIndex(-1);
-           txtmember.setText("");
+           clearLoanFields();
            Issuebook_load();
-           
-            jButton1.setEnabled(true);
             }
             else
             {
-                JOptionPane.showMessageDialog(this,"Error....");
+                showInfo("Lending record was not deleted.");
            
              }
         } catch (SQLException ex) {
-            Logger.getLogger(Author.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not delete lending record", ex);
+        } finally {
+            closeSqlResources();
         } 
     }//GEN-LAST:event_jButton3ActionPerformed
 
@@ -651,18 +803,20 @@ public class lendbook extends javax.swing.JFrame
         // TODO add your handling code here:
         if(evt.getKeyCode() == KeyEvent.VK_ENTER)
         {
-            String mid = txtid.getText();
-            
+            Integer memberId = positiveInt(txtid.getText(), "Member ID");
+            if (memberId == null) {
+                txtmember.setText("");
+                return;
+            }
+            txtmember.setText("");
             try {
-                
-                pst = con.prepareStatement("select * from member where id = ?");
-                pst.setString(1, mid);
+                pst = prepareStatement("select id,name from member where id = ?");
+                pst.setInt(1, memberId);
                 rs = pst.executeQuery();
                 
                 if(rs.next()==false)
                 {
-                    
-                    JOptionPane.showMessageDialog(this, "Member ID Not Found");
+                    showInfo("Member ID not found.");
                 }
                 else
                 {
@@ -671,37 +825,24 @@ public class lendbook extends javax.swing.JFrame
                 }
                 
             } catch (SQLException ex) {
-                Logger.getLogger(lendbook.class.getName()).log(Level.SEVERE, null, ex);
+                showDatabaseError("Could not look up member", ex);
+            } finally {
+                closeSqlResources();
             }
         }
     }//GEN-LAST:event_txtidKeyPressed
 
     private void jButton6ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton6ActionPerformed
-        // TODO add your handling code here:
-        lendbook l = new lendbook();
-        l.setVisible(true);
+        clearLoanFields();
     }//GEN-LAST:event_jButton6ActionPerformed
 
     private void jButton8ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton8ActionPerformed
-        // TODO add your handling code here:
-         Login lo = new Login();
-        this.setVisible(false);
-        lo.setVisible(true);
+        System.exit(0);
     }//GEN-LAST:event_jButton8ActionPerformed
 
     private void txtbookActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtbookActionPerformed
         // TODO add your handling code here:
     }//GEN-LAST:event_txtbookActionPerformed
-
-    
-    public static void main(String args[]) {
-       
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                new lendbook().setVisible(true);
-            }
-        });
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButton1;

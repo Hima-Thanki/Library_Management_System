@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Launch Library Management System",
+            "request": "launch",
+            "mainClass": "library.management.system.Slibrary.Main",
+            "projectName": "java-library-management-system",
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ]
+}

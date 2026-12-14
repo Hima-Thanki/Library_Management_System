@@ -112,7 +112,7 @@ public class Main extends javax.swing.JFrame {
             }
         });
 
-        jButton8.setText("Logout");
+        jButton8.setText("Exit");
         jButton8.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 jButton8ActionPerformed(evt);
@@ -243,8 +243,7 @@ public class Main extends javax.swing.JFrame {
     private void jButton7ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton7ActionPerformed
         // TODO add your handling code here:
         Returnbook r= new Returnbook();
-         this.setVisible(false);
-        r.setVisible(true);
+        openDatabaseScreen(r);
         
         
         
@@ -255,51 +254,49 @@ public class Main extends javax.swing.JFrame {
     private void jButton5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton5ActionPerformed
         // TODO add your handling code here:
         Member m = new Member();
-         this.setVisible(false);
-        m.setVisible(true);
+        openDatabaseScreen(m);
     }//GEN-LAST:event_jButton5ActionPerformed
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
         // TODO add your handling code here:
         Category c=new Category();
-        this.setVisible(false);
-        c.setVisible(true);
+        openDatabaseScreen(c);
     }//GEN-LAST:event_jButton1ActionPerformed
 
     private void jButton6ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton6ActionPerformed
         // TODO add your handling code here:
          lendbook l = new lendbook();
-         this.setVisible(false);
-        l.setVisible(true);
+         openDatabaseScreen(l);
     }//GEN-LAST:event_jButton6ActionPerformed
 
     private void jButton4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton4ActionPerformed
         // TODO add your handling code here:
         Book b= new Book();
-         this.setVisible(false);
-        b.setVisible(true);
+        openDatabaseScreen(b);
     }//GEN-LAST:event_jButton4ActionPerformed
 
     private void jButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton3ActionPerformed
         // TODO add your handling code here:
          Publisher p=new Publisher();
-         this.setVisible(false);
-        p.setVisible(true);
+        openDatabaseScreen(p);
     }//GEN-LAST:event_jButton3ActionPerformed
 
     private void jButton2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton2ActionPerformed
         // TODO add your handling code here:
         Author a= new Author();
-         this.setVisible(false);
-        a.setVisible(true);
+        openDatabaseScreen(a);
     }//GEN-LAST:event_jButton2ActionPerformed
 
     private void jButton8ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton8ActionPerformed
-        // TODO add your handling code here:
-        Login lo = new Login();
-        this.setVisible(false);
-        lo.setVisible(true);
+        System.exit(0);
     }//GEN-LAST:event_jButton8ActionPerformed
+
+    private void openDatabaseScreen(DatabaseFrame screen) {
+        if (screen.isDatabaseReady()) {
+            dispose();
+            screen.setVisible(true);
+        }
+    }
 
     /**
      * @param args the command line arguments

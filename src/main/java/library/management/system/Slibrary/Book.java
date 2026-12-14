@@ -2,20 +2,37 @@
 package library.management.system.Slibrary;
 import java.sql.*;
 import java.sql.ResultSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Vector;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
-public class Book extends javax.swing.JFrame {
+public class Book extends DatabaseFrame {
 
-    
+    private final Map<Integer, BookReferences> bookReferences = new HashMap<Integer, BookReferences>();
+
+    private static class BookReferences {
+        private final int categoryId;
+        private final int authorId;
+        private final int publisherId;
+
+        private BookReferences(int categoryId, int authorId, int publisherId) {
+            this.categoryId = categoryId;
+            this.authorId = authorId;
+            this.publisherId = publisherId;
+        }
+    }
 
     
     public Book() {
         initComponents();
-        Connect();
+        if (!isDatabaseReady()) {
+            dispose();
+            return;
+        }
         Category();
         Author();
         Publisher();
@@ -68,27 +85,50 @@ public class Book extends javax.swing.JFrame {
         }  
     } 
      
-     
-    Connection con;
-    PreparedStatement pst;
-    ResultSet rs;
-  
-    public void Connect()
-    {
-        try{
-        Class.forName("com.mysql.cj.jdbc.Driver");
-        con=DriverManager.getConnection("jdbc:mysql://localhost/slibrary", "root", "");
+    private CategoryItem categoryItem(int id) {
+        for (int i = 0; i < txtcategory.getItemCount(); i++) {
+            CategoryItem item = (CategoryItem) txtcategory.getItemAt(i);
+            if (item.id == id) {
+                return item;
+            }
         }
-        catch(ClassNotFoundException ex){
-         Logger.getLogger(Book.class.getName()).log(Level.SEVERE, null, ex);
-        }
-        catch (SQLException ex) {
-            Logger.getLogger(Book.class.getName()).log(Level.SEVERE, null, ex);
-        }
+        return null;
     }
+
+    private AuthorItem authorItem(int id) {
+        for (int i = 0; i < txtauthor.getItemCount(); i++) {
+            AuthorItem item = (AuthorItem) txtauthor.getItemAt(i);
+            if (item.id == id) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    private PublisherItem publisherItem(int id) {
+        for (int i = 0; i < txtpublisher.getItemCount(); i++) {
+            PublisherItem item = (PublisherItem) txtpublisher.getItemAt(i);
+            if (item.id == id) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    private void clearBookFields() {
+        txtname.setText("");
+        txtcategory.setSelectedIndex(-1);
+        txtauthor.setSelectedIndex(-1);
+        txtpublisher.setSelectedIndex(-1);
+        txtcontents.setText("");
+        txtno.setText("");
+        txtedition.setText("");
+        jButton1.setEnabled(true);
+    }
+
     public void Category(){
         try {
-            pst = con.prepareStatement("select * from Category");
+            pst = prepareStatement("select * from Category");
             rs= pst.executeQuery();
             txtcategory.removeAllItems();
             
@@ -96,12 +136,14 @@ public class Book extends javax.swing.JFrame {
                 txtcategory.addItem(new CategoryItem (rs.getInt(1),rs.getString(2)));
             }
         } catch (SQLException ex) {
-            Logger.getLogger(Book.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not load categories", ex);
+        } finally {
+            closeSqlResources();
         }
     }
     public void Author(){
         try {
-            pst = con.prepareStatement("select * from Author");
+            pst = prepareStatement("select * from Author");
             rs= pst.executeQuery();
             txtauthor.removeAllItems();
             
@@ -109,12 +151,14 @@ public class Book extends javax.swing.JFrame {
                 txtauthor.addItem(new AuthorItem (rs.getInt(1),rs.getString(2)));
             }
         } catch (SQLException ex) {
-            Logger.getLogger(Book.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not load authors", ex);
+        } finally {
+            closeSqlResources();
         }
     }
     public void Publisher(){
         try {
-            pst = con.prepareStatement("select * from publisher");
+            pst = prepareStatement("select * from publisher");
             rs= pst.executeQuery();
             txtpublisher.removeAllItems();
             
@@ -122,42 +166,48 @@ public class Book extends javax.swing.JFrame {
                 txtpublisher.addItem(new PublisherItem (rs.getInt(1),rs.getString(2)));
             }
         } catch (SQLException ex) {
-            Logger.getLogger(Book.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not load publishers", ex);
+        } finally {
+            closeSqlResources();
         }
     }
     
     public void Book_load()
     {
     
-    int c;
         try {
-            pst= con.prepareStatement("select b.id,b.bname,c.catname,a.name,p.name,b.contents,b.pages,b.edition from book b JOIN Category c On b.category = c.id Join author a On b.author = a.id JOIN publisher p On b.publisher = p.id");
+            pst= prepareStatement("select b.id as book_id,b.bname,c.catname,a.name,p.name,b.contents,b.pages,b.edition,"
+                    + "c.id as category_id,a.id as author_id,p.id as publisher_id "
+                    + "from book b JOIN Category c On b.category = c.id Join author a On b.author = a.id "
+                    + "JOIN publisher p On b.publisher = p.id");
             rs = pst.executeQuery();
-            
-            ResultSetMetaData rsd = rs.getMetaData();
-            c= rsd.getColumnCount();
-            
             
             DefaultTableModel d= (DefaultTableModel)jTable1.getModel();
             d.setRowCount(0);
+            bookReferences.clear();
             
             while(rs.next()){
+                int bookId = rs.getInt("book_id");
+                bookReferences.put(bookId, new BookReferences(
+                        rs.getInt("category_id"),
+                        rs.getInt("author_id"),
+                        rs.getInt("publisher_id")));
                 Vector v2= new Vector();
-                for(int i=1; i<=c ;i++){
-                    v2.add(rs.getString("b.id"));
-                    v2.add(rs.getString("b.bname"));
-                    v2.add(rs.getString("c.catname"));
-                    v2.add(rs.getString("a.name"));
-                    v2.add(rs.getString("p.name"));
-                    v2.add(rs.getString("b.contents"));
-                    v2.add(rs.getString("b.pages"));
-                    v2.add(rs.getString("b.edition"));
-                }
+                v2.add(bookId);
+                v2.add(rs.getString("b.bname"));
+                v2.add(rs.getString("c.catname"));
+                v2.add(rs.getString("a.name"));
+                v2.add(rs.getString("p.name"));
+                v2.add(rs.getString("b.contents"));
+                v2.add(rs.getString("b.pages"));
+                v2.add(rs.getString("b.edition"));
                 d.addRow(v2);
             }
             
         } catch (SQLException ex) {
-            Logger.getLogger(Book.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not load books", ex);
+        } finally {
+            closeSqlResources();
         }
     }
     
@@ -249,7 +299,8 @@ public class Book extends javax.swing.JFrame {
             }
         ) {
             Class[] types = new Class [] {
-                java.lang.Integer.class, java.lang.String.class, java.lang.String.class, java.lang.String.class, java.lang.String.class, java.lang.String.class, java.lang.Integer.class, java.lang.Integer.class
+                java.lang.Integer.class, java.lang.String.class, java.lang.String.class, java.lang.String.class,
+                java.lang.String.class, java.lang.String.class, java.lang.Integer.class, java.lang.Integer.class
             };
 
             public Class getColumnClass(int columnIndex) {
@@ -458,7 +509,7 @@ public class Book extends javax.swing.JFrame {
             }
         });
 
-        jButton8.setText("Logout");
+        jButton8.setText("Exit");
         jButton8.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 jButton8ActionPerformed(evt);
@@ -536,49 +587,51 @@ public class Book extends javax.swing.JFrame {
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
       
-       String bname= txtname.getText();
+       String bname = requiredText(txtname.getText(), "Book name");
        CategoryItem citem=(CategoryItem)txtcategory.getSelectedItem();
        AuthorItem aitem=(AuthorItem)txtauthor.getSelectedItem();
        PublisherItem pitem=(PublisherItem)txtpublisher.getSelectedItem();
         
-        String contents= txtcontents.getText();
-        String pages= txtno.getText();
-        String edition= txtedition.getText();
-
+        String contents = requiredText(txtcontents.getText(), "Contents");
+        Integer pages = positiveInt(txtno.getText(), "Page count");
+        Integer edition = positiveInt(txtedition.getText(), "Edition");
+        if (bname == null || contents == null || pages == null || edition == null) {
+            return;
+        }
+        if (citem == null || aitem == null || pitem == null) {
+            showValidationError("Select a category, author, and publisher.");
+            return;
+        }
 
         try {
-            pst=con.prepareStatement("insert into book(bname,category,author,publisher,contents,pages,edition)values(?,?,?,?,?,?,?)");
+            pst=prepareStatement("insert into book(bname,category,author,publisher,contents,pages,edition)values(?,?,?,?,?,?,?)");
             
             pst.setString(1,bname);
             pst.setInt(2,citem.id );
             pst.setInt(3,aitem.id );
             pst.setInt(4,pitem.id );
             pst.setString(5, contents);
-            pst.setString(6, pages);
-            pst.setString(7, edition);
+            pst.setInt(6, pages);
+            pst.setInt(7, edition);
             
             int k=pst.executeUpdate();
             
             if(k==1)
             {
-            JOptionPane.showMessageDialog(this,"Book created");
-           txtname.setText("");
-           txtcategory.setSelectedIndex(-1);
-           txtauthor.setSelectedIndex(-1);
-           txtpublisher.setSelectedIndex(-1);
-           txtcontents.setText("");
-           txtno.setText("");
-           txtedition.setText("");
-           Book_load();
+            showInfo("Book created");
+            clearBookFields();
+            Book_load();
             
             }
             else
             {
-                JOptionPane.showMessageDialog(this,"Error....");
+                showInfo("Book was not created.");
            
              }
         } catch (SQLException ex) {
-            Logger.getLogger(Book.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not create book", ex);
+        } finally {
+            closeSqlResources();
         }
         
         
@@ -587,55 +640,57 @@ public class Book extends javax.swing.JFrame {
     }//GEN-LAST:event_jButton1ActionPerformed
 
     private void jButton2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton2ActionPerformed
-     DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
-       int selectIndex =jTable1.getSelectedRow();
-       
-        int id= Integer.parseInt(d1.getValueAt(selectIndex, 0).toString());
+        int selectedRow = selectedModelRow(jTable1);
+        if (selectedRow < 0) {
+            return;
+        }
+        DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
+        int id = Integer.parseInt(d1.getValueAt(selectedRow, 0).toString());
         
-    
-      String bname= txtname.getText();
+      String bname = requiredText(txtname.getText(), "Book name");
        CategoryItem citem=(CategoryItem)txtcategory.getSelectedItem();
        AuthorItem aitem=(AuthorItem)txtauthor.getSelectedItem();
        PublisherItem pitem=(PublisherItem)txtpublisher.getSelectedItem();
         
-        String contents= txtcontents.getText();
-        String pages= txtno.getText();
-        String edition= txtedition.getText();
+        String contents = requiredText(txtcontents.getText(), "Contents");
+        Integer pages = positiveInt(txtno.getText(), "Page count");
+        Integer edition = positiveInt(txtedition.getText(), "Edition");
+        if (bname == null || contents == null || pages == null || edition == null) {
+            return;
+        }
+        if (citem == null || aitem == null || pitem == null) {
+            showValidationError("Select a category, author, and publisher.");
+            return;
+        }
         try {
-            pst=con.prepareStatement("update book set bname=?,category=?,author=?,publisher=?,contents=?,pages=?,edition=? where id=?");
+            pst=prepareStatement("update book set bname=?,category=?,author=?,publisher=?,contents=?,pages=?,edition=? where id=?");
             
             pst.setString(1,bname);
             pst.setInt(2,citem.id );
             pst.setInt(3,aitem.id);
             pst.setInt(4,pitem.id );
             pst.setString(5, contents);
-            pst.setString(6, pages);
-            pst.setString(7, edition);
+            pst.setInt(6, pages);
+            pst.setInt(7, edition);
             pst.setInt(8, id);
             int k=pst.executeUpdate();
             
             if(k==1)
             {
-            JOptionPane.showMessageDialog(this,"book updated");
-           
-            txtname.setText("");
-           txtcategory.setSelectedIndex(-1);
-           txtauthor.setSelectedIndex(-1);
-           txtpublisher.setSelectedIndex(-1);
-           txtcontents.setText("");
-           txtno.setText("");
-           txtedition.setText("");
-            jButton1.setEnabled(true);
+            showInfo("Book updated");
+            clearBookFields();
             Book_load();
             
             }
             else
             {
-                JOptionPane.showMessageDialog(this,"Error....");
+                showInfo("Book was not updated.");
            
              }
         } catch (SQLException ex) {
-            Logger.getLogger(Publisher.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not update book", ex);
+        } finally {
+            closeSqlResources();
         } 
         
         
@@ -646,60 +701,62 @@ public class Book extends javax.swing.JFrame {
     }//GEN-LAST:event_jButton2ActionPerformed
 
     private void jTable1MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_jTable1MouseClicked
+    int selectIndex = jTable1.getSelectedRow();
+    if (selectIndex < 0) {
+        return;
+    }
+    int modelRow = jTable1.convertRowIndexToModel(selectIndex);
     DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
-    int selectIndex =jTable1.getSelectedRow();
-    
-    
-    
-    int id= Integer.parseInt(d1.getValueAt(selectIndex, 0).toString()); 
-    
-         txtname.setText(d1.getValueAt(selectIndex, 1).toString());
-         txtcategory.setSelectedItem(d1.getValueAt(selectIndex, 2).toString());
-         txtauthor.setSelectedItem(d1.getValueAt(selectIndex, 3).toString());
-         txtpublisher.setSelectedItem(d1.getValueAt(selectIndex, 4).toString());
-         txtcontents.setText(d1.getValueAt(selectIndex, 5).toString());
-         txtno.setText(d1.getValueAt(selectIndex, 6).toString());
-         txtedition.setText(d1.getValueAt(selectIndex, 7).toString());
-         jButton1.setEnabled(false);
+    int bookId = Integer.parseInt(d1.getValueAt(modelRow, 0).toString());
+    BookReferences references = bookReferences.get(bookId);
+    if (references == null) {
+        showInfo("Could not load the selected book's relationships. Refresh the table and try again.");
+        return;
+    }
+    txtname.setText(d1.getValueAt(modelRow, 1).toString());
+    txtcategory.setSelectedItem(categoryItem(references.categoryId));
+    txtauthor.setSelectedItem(authorItem(references.authorId));
+    txtpublisher.setSelectedItem(publisherItem(references.publisherId));
+    txtcontents.setText(d1.getValueAt(modelRow, 5).toString());
+    txtno.setText(d1.getValueAt(modelRow, 6).toString());
+    txtedition.setText(d1.getValueAt(modelRow, 7).toString());
+    jButton1.setEnabled(false);
     }//GEN-LAST:event_jTable1MouseClicked
 
     private void jButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton3ActionPerformed
-         DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
-       int selectIndex =jTable1.getSelectedRow();
-       
-        int id= Integer.parseInt(d1.getValueAt(selectIndex, 0).toString());
+        int selectedRow = selectedModelRow(jTable1);
+        if (selectedRow < 0) {
+            return;
+        }
+        DefaultTableModel d1= (DefaultTableModel)jTable1.getModel();
+        int id = Integer.parseInt(d1.getValueAt(selectedRow, 0).toString());
         
     
       
         try {
-            pst=con.prepareStatement("delete from book where id=? ");
+            pst=prepareStatement("delete from book where id=? "
+                    + "and not exists (select 1 from lendbook where bookid=?)");
             
             
             pst.setInt(1, id);
+            pst.setInt(2, id);
             int k=pst.executeUpdate();
             
             if(k==1)
             {
-            JOptionPane.showMessageDialog(this,"Book Deleted");
-           
-            txtname.setText("");
-           txtcategory.setSelectedIndex(-1);
-           txtauthor.setSelectedIndex(-1);
-           txtpublisher.setSelectedIndex(-1);
-           txtcontents.setText("");
-           txtno.setText("");
-           txtedition.setText("");
-            txtname.requestFocus();
+            showInfo("Book deleted");
+            clearBookFields();
             Book_load();
-            jButton1.setEnabled(true);
             }
             else
             {
-                JOptionPane.showMessageDialog(this,"Error....");
+                showInfo("Book cannot be deleted while it has an active loan.");
            
              }
         } catch (SQLException ex) {
-            Logger.getLogger(Author.class.getName()).log(Level.SEVERE, null, ex);
+            showDatabaseError("Could not delete book", ex);
+        } finally {
+            closeSqlResources();
         } 
     }//GEN-LAST:event_jButton3ActionPerformed
 
@@ -764,21 +821,8 @@ public class Book extends javax.swing.JFrame {
     }//GEN-LAST:event_jButton6ActionPerformed
 
     private void jButton8ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton8ActionPerformed
-        // TODO add your handling code here:
-         Login lo = new Login();
-        this.setVisible(false);
-        lo.setVisible(true);
+        System.exit(0);
     }//GEN-LAST:event_jButton8ActionPerformed
-
-    
-    public static void main(String args[]) {
-       
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                new Book().setVisible(true);
-            }
-        });
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButton1;
